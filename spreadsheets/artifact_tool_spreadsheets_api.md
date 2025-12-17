@@ -1,0 +1,1186 @@
+# artifact_tool
+
+`artifact_tool` は Python ライブラリで、モデルが成果物（スプレッドシート、スライド、ドキュメント等）を作成/編集/更新するためのものです（C* 形式のラッパー）。
+また、レンダリング（画像出力）や（スプレッドシートの）数式評価もサポートし、作業結果の検証に使えます。
+
+## 使い方
+
+```python
+from artifact_tool import SpreadsheetArtifact, PresentationArtifact
+from artifact_tool.spreadsheet import SpreadsheetSheet
+from artifact_tool.presentation import PresentationSlide
+```
+
+## Artifact の基底（SpreadsheetArtifact の親となる抽象クラス）
+### `Artifact`
+このツールが扱うあらゆる artifact のための基底 dataclass。
+- `allowed_file_extensions(cls) -> list[str]`
+  - 許可されるファイル拡張子 の一覧を返す。
+  - 引数
+    - `cls`
+  - 戻り値
+    - list[str]
+- `allowed_file_mime_types(cls) -> list[str]`
+  - 許可される MIME タイプ の一覧を返す。
+  - 引数
+    - `cls`
+  - 戻り値
+    - list[str]
+- `allowed_file_types(cls) -> list[FileOutputType]`
+  - 許可される出力ファイルタイプ の一覧を返す。
+  - 引数
+    - `cls`
+  - 戻り値
+    - list[FileOutputType]
+- `export(self, filename: str | os.PathLike[str] | None = None, overwrite: bool = False) -> Path`
+  - artifact をファイルへエクスポートする。
+  - 引数
+    - `self`
+    - `filename` (str | os.PathLike[str] | None): 任意のエクスポート先の絶対（または相対）パス。 省略時は artifact_id と既定の拡張子を用いてカレントディレクトリに書き出される。
+    - `overwrite` (bool): ファイルが既に存在する場合に上書きするかどうか。
+  - 戻り値
+    - Path
+- `from_bytes(cls: type[TArtifact], serialized: バイト列, artifact_id: str | None = None) -> TArtifact`
+  - 引数
+    - `cls` (type[TArtifact])
+    - `serialized` (バイト列)
+    - `artifact_id` (str | None)
+  - 戻り値
+    - TArtifact
+- `from_dict(cls: type[TArtifact], data: dict[str, Any], artifact_id: str | None = None) -> TArtifact`
+  - シリアライズ済み辞書から artifact インスタンスを構築する。
+  - 引数
+    - `cls` (type[TArtifact])
+    - `data` (dict[str, Any])
+    - `artifact_id` (str | None)
+  - 戻り値
+    - TArtifact
+- `from_json(cls: type[TArtifact], json_str: バイト列 | str | bytearray, artifact_id: str | None = None) -> TArtifact`
+  - 引数
+    - `cls` (type[TArtifact])
+    - `json_str` (バイト列 | str | bytearray)
+    - `artifact_id` (str | None)
+  - 戻り値
+    - TArtifact
+- `from_source_file(cls: type[TArtifact], path: Path, artifact_id: str | None = None) -> TArtifact`
+  - ソースファイルのバイト列から artifact インスタンスを構築する（artifact 種別に応じた読み取り）。
+  - 引数
+    - `cls` (type[TArtifact])
+    - `path` (Path)
+    - `artifact_id` (str | None)
+  - 戻り値
+    - TArtifact
+- `get_output_file_name(self, suffix: str | None = None) -> str`
+  - 引数
+    - `self`
+    - `suffix` (str | None)
+  - 戻り値
+    - str
+- `load(cls: type[TArtifact], file_path: str | os.PathLike[str], artifact_id: str | None = None) -> TArtifact`
+  - ファイルパスから artifact を読み込み、artifact インスタンスを返す。
+  - 引数
+    - `cls` (type[TArtifact])
+    - `file_path` (str | os.PathLike[str]): 読み込むファイルのパス。
+    - `artifact_id` (str | None): 読み込んだ artifact に割り当てる任意の識別子。
+  - 戻り値
+    - TArtifact: artifact インスタンス。
+- `read(cls: type[TArtifact], file_path: str | os.PathLike[str], artifact_id: str | None = None) -> TArtifact`
+  - ファイルタイプに応じてファイルを読み取り、その内容を返す。
+  - 引数
+    - `cls` (type[TArtifact])
+    - `file_path` (str | os.PathLike[str]): 読み取るファイルのパス。
+    - `artifact_id` (str | None): 任意の artifact_id の上書き。省略時は拡張子を除いたファイル名を使用する。
+  - 戻り値
+    - TArtifact: artifact インスタンス。
+- `save(self, file_type: FileOutputType = <FileOutputType.C_STAR_PROTO_BINARY: 'c_star_proto_binary'>, filename: str | os.PathLike[str] | None = None, overwrite: bool = False) -> Path`
+  - スプレッドシートをディスクにを保存する。
+  - 引数
+    - `self`
+    - `file_type` (FileOutputType): artifact を保存するファイルタイプ。
+    - `filename` (str | os.PathLike[str] | None): 任意の出力ファイルの絶対（または相対）パス。 省略時は artifact_id をベース名としてカレントディレクトリに書き出される。
+    - `overwrite` (bool): ファイルが既に存在する場合に上書きするかどうか。
+  - 戻り値
+    - Path: 書き込まれたファイルのパス。
+- `to_bytes(self) -> バイト列`
+  - 引数
+    - `self`
+  - 戻り値
+    - バイト列
+- `to_dict(self) -> dict[str, Any]`
+  - これは artifact を Python の辞書として可視化するためだけに使う。ファイルにシリアライズしたい場合は、
+  - 引数
+    - `self`
+  - 戻り値
+    - dict[str, Any]
+- `to_json(self) -> str`
+  - 引数
+    - `self`
+  - 戻り値
+    - str
+- `to_source_file(self, file_type: FileOutputType, path: Path) -> Path`
+  - artifact をソースファイルにシリアライズする。
+  - 引数
+    - `self`
+    - `file_type` (FileOutputType): artifact を保存するファイルタイプ。
+    - `path` (Path): artifact の保存先パス。
+  - 戻り値
+    - Path: 書き込まれたファイルのパス。
+
+
+
+
+## スプレッドシート
+### `CellData`
+セルのデータ。
+
+### `SpreadsheetArtifact`
+Top-level スプレッドシート artifact that allows reading, writing, calculation, import and export (to/from xlsx) of a スプレッドシート.
+- `allowed_file_types(cls) -> list[FileOutputType]`
+  - 引数
+    - `cls`
+  - 戻り値
+    - list[FileOutputType]
+- `base_cell_style_format(self, style_index: int) -> CellStyleFormat | None`
+  - インデックスでセルスタイル形式を参照する。
+  - 引数
+    - `self`
+    - `style_index` (int): 参照するスタイルインデックス。
+  - 戻り値
+    - CellStyleFormat | None: 存在すれば `CellStyleFormat`、なければ None。
+- `base_cell_style_formats(self) -> list[CellStyleFormat]`
+  - 既知のセルスタイル形式をすべて返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - list[CellStyleFormat]: `CellStyleFormat` のリスト。
+- `calculate(self) -> SpreadsheetArtifact`
+  - スプレッドシートを計算（再計算）する。
+  - 引数
+    - `self`
+  - 戻り値
+    - SpreadsheetArtifact
+- `cell_format_summary(self, style_index: int | None) -> CellFormatSummary`
+  - denormalized summary for the given style index を返す。
+  - 引数
+    - `self`
+    - `style_index` (int | None)
+  - 戻り値
+    - CellFormatSummary
+- `create_base_cell_style_format(self, text_style: TextStyle | None = None, fill: Fill | None = None, border: Border | None = None, number_format: NumberFormat | None = None) -> int`
+  - 再利用可能な base セルスタイル形式 that can be referenced by other cell formats を作成する。
+  - 引数
+    - `self`
+    - `text_style` (TextStyle | None): 任意の ``TextStyle`` component
+    - `fill` (Fill | None): 任意の ``Fill`` component
+    - `border` (Border | None): 任意の ``Border`` component
+    - `number_format` (NumberFormat | None): 任意の ``NumberFormat``
+  - 戻り値
+    - int: 基底セルスタイル形式のインデックス。CellFormat.xf_id はこれを参照する。
+- `create_cell_format(self, *, source_format_id: int | None = None, merge_with_existing_components: bool = False, fill: Fill | None = None, text_style: TextStyle | None = None, border: Border | None = None, num_format_id: int | None = None, num_format_code: str | None = None, horizontal_alignment: str | None = None, vertical_alignment: str | None = None, apply_protection: bool | None = None, wrap_text: TextWrapOption | None = None, base_cell_style_format_id: int | None = None) -> int`
+  - 新しい cell format and return its index (``cell.style_index``) を作成する。
+  - 引数
+    - `self`
+    - `source_format_id` (int | None): 新しいセル形式をマージするために参照する別 CellFormat の ID。指定すると、そのセル形式を取得し、指定されたコンポーネント/フィールドを基に新しいセル形式へコピーする。結果のセル形式はこの ID を参照しない。既存書式を壊さずに追加の書式だけ適用したい場合などに、元セルの style_index を指定する用途で使う。
+    - `merge_with_existing_components` (bool): Only applicable if `source_format_id` is provided and not the default style index of 0. If True, this will merge the fields in `text_style` and `border` into the existing component that already exists in the format that source_format_id references. If False, this will replace the entire component with the new component provided.
+    - `fill` (Fill | None): 任意の ``Fill`` proto (or dict). When provided, a new fill is added to the ワークブック and ``fill_id`` / ``apply_fill`` are updated on the resulting cell format.
+    - `text_style` (TextStyle | None): 任意の ``TextStyle`` proto (or dict). When provided, a new font is created and ``font_id`` / ``apply_font`` are set.
+    - `border` (Border | None): 任意の ``Border`` proto (or dict). When provided, a new border is created and ``border_id`` / ``apply_border`` are set.
+    - `num_format_id` (int | None): 任意の id of a number format to set on the cell format.
+    - `num_format_code` (str | None): 任意の code of a number format to set on the cell format. If provided, we will normalize/create the id and set it on the cell format. If both are provided, num_format_id takes precedence.
+    - `horizontal_alignment` (str | None): 任意の horizontal alignment to set on the cell format.
+    - `vertical_alignment` (str | None): 任意の vertical alignment to set on the cell format.
+    - `apply_protection` (bool | None): 任意の protection to set on the cell format.
+    - `wrap_text` (TextWrapOption | None): 任意の wrap text setting to set on the cell format.
+    - `base_cell_style_format_id` (int | None): Id of a base cell format (returned from self.create_base_cell_style_format) that we should inherit the styles from. This sets an actual reference to the base cell format in the cell format proto.
+  - 戻り値
+    - int: 新しく作成されたセル形式のインデックス。
+- `create_dxf(self, dxf: DifferentialFormat) -> int`
+  - 新しい differential format and return its index を作成する。
+  - 引数
+    - `self`
+    - `dxf` (DifferentialFormat): ワークブックの styles に追加する `DifferentialFormat`。
+  - 戻り値
+    - int
+- `create_sheet(self, name: str) -> SpreadsheetSheet`
+  - 新しい sheet and return its wrapper を作成する。
+  - 引数
+    - `self`
+    - `name` (str): 新しいシート名。
+  - 戻り値
+    - SpreadsheetSheet: 作成された `SpreadsheetSheet`。同名のシートが既に存在する場合は None。
+- `delete_sheet(self, name: str | None = None, idx: int | None = None) -> None`
+  - sheet by name or index を削除する。
+  - 引数
+    - `self`
+    - `name` (str | None)
+    - `idx` (int | None)
+  - 戻り値
+    - None
+- `export(self, filename: str | os.PathLike[str] | None = None, overwrite: bool = False) -> Path`
+  - ワークブックを XLSX 形式でエクスポートする。
+  - 引数
+    - `self`
+    - `filename` (str | os.PathLike[str] | None)
+    - `overwrite` (bool)
+  - 戻り値
+    - Path
+- `from_bytes(cls, serialized: バイト列, artifact_id: str | None = None) -> SpreadsheetArtifact`
+  - シリアライズ済み `ワークブック` バイト列から artifact を作成する。
+  - 引数
+    - `cls`
+    - `serialized` (bytes): A serialized `ワークブック` proto as バイト列.
+    - `artifact_id` (str | None)
+  - 戻り値
+    - SpreadsheetArtifact: A new `SpreadsheetArtifact` instance.
+- `from_dict(cls, data: dict[str, Any], artifact_id: str | None = None) -> SpreadsheetArtifact`
+  - 辞書表現から artifact を作成する。
+  - 引数
+    - `cls`
+    - `data` (dict[str, Any]): A dict compatible with `ワークブック` when parsed via `ParseDict`.
+    - `artifact_id` (str | None)
+  - 戻り値
+    - SpreadsheetArtifact: A new `SpreadsheetArtifact` instance.
+- `from_json(cls, json_str: str | バイト列 | bytearray, artifact_id: str | None = None) -> SpreadsheetArtifact`
+  - 引数
+    - `cls`
+    - `json_str` (str | バイト列 | bytearray)
+    - `artifact_id` (str | None)
+  - 戻り値
+    - SpreadsheetArtifact
+- `from_source_file(cls, path: Path, artifact_id: str | None = None) -> SpreadsheetArtifact`
+  - artifact from an Excel file on disk using the Granola CLI を構築する。
+  - 引数
+    - `cls`
+    - `path` (Path)
+    - `artifact_id` (str | None)
+  - 戻り値
+    - SpreadsheetArtifact
+- `get_border_by_id(self, border_id: int) -> Border | None`
+  - border by index を取得する。
+  - 引数
+    - `self`
+    - `border_id` (int)
+  - 戻り値
+    - Border | None
+- `get_cell_format(self, style_index: int) -> CellFormat | None`
+  - cell format by index を取得する。
+  - 引数
+    - `self`
+    - `style_index` (int)
+  - 戻り値
+    - CellFormat | None
+- `get_dxf(self, dxf_id: int) -> DifferentialFormat | None`
+  - differential format by index を取得する。
+  - 引数
+    - `self`
+    - `dxf_id` (int): 参照する差分形式のインデックス（存在する場合）。
+  - 戻り値
+    - DifferentialFormat | None
+- `get_fill_by_id(self, fill_id: int) -> Fill | None`
+  - fill by index を取得する。
+  - 引数
+    - `self`
+    - `fill_id` (int)
+  - 戻り値
+    - Fill | None
+- `get_number_format_by_id(self, number_format_id: int) -> NumberFormat | None`
+  - number format by index を取得する。
+  - 引数
+    - `self`
+    - `number_format_id` (int)
+  - 戻り値
+    - NumberFormat | None
+- `get_sheet(self, name: str | None = None, idx: int | None = None) -> SpreadsheetSheet | None`
+  - a sheet wrapper by name or index if the sheet existsを返す。
+  - 引数
+    - `self`
+    - `name` (str | None): シート name.
+    - `idx` (int | None): ワークブック内のシート位置。
+  - 戻り値
+    - SpreadsheetSheet | None: 存在すれば `SpreadsheetSheet`、なければ None。
+- `get_text_style_by_id(self, text_style_id: int) -> TextStyle | None`
+  - font by index を取得する。
+  - 引数
+    - `self`
+    - `text_style_id` (int)
+  - 戻り値
+    - TextStyle | None
+- `recalculate(self) -> SpreadsheetArtifact`
+  - Recalculate the スプレッドシート - same as calculate()
+  - 引数
+    - `self`
+  - 戻り値
+    - SpreadsheetArtifact
+- `rename_sheet(self, *, new_name: str, sheet_idx: int | None = None, old_name: str | None = None) -> SpreadsheetSheet`
+  - Set a sheet's name to `new_name`.
+  - 引数
+    - `self`
+    - `new_name` (str): シートの新しい名前。
+    - `sheet_idx` (int | None): ワークブック内のシート位置。 (0-indexed)
+    - `old_name` (str | None): 名前を変更する対象シートの元の名前。指定した場合は、この名前のシートを使用する。
+  - 戻り値
+    - SpreadsheetSheet: 新しい名前が設定された `SpreadsheetSheet`。
+- `render(self, output: os.PathLike[str] | str | None = None, *, sheet_name: str | None = None, cell_range: str | None = None, center: str | None = None, width: int | None = None, height: int | None = None, include_headers: bool = True, scale: float = 1.0, performance: bool = False) -> tuple[Path,...]`
+  - Render the スプレッドシート via the Granola CLI and return the output files.
+  - 引数
+    - `self`
+    - `output` (os.PathLike[str] | str | None)
+    - `sheet_name` (str | None)
+    - `cell_range` (str | None)
+    - `center` (str | None)
+    - `width` (int | None)
+    - `height` (int | None)
+    - `include_headers` (bool)
+    - `scale` (float)
+    - `performance` (bool)
+  - 戻り値
+    - tuple[Path,...]
+- `sheet(self, name: str) -> SpreadsheetSheet`
+  - sheet wrapper by name を取得する。
+  - 引数
+    - `self`
+    - `name` (str): シート name.
+  - 戻り値
+    - SpreadsheetSheet: 存在すれば `SpreadsheetSheet`、なければ None。
+- `sheets(self) -> list[str]`
+  - シート名をすべて返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - list[str]
+- `summary(self) -> SpreadsheetSummary`
+  - summary of the スプレッドシート を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - SpreadsheetSummary
+- `to_bytes(self) -> バイト列`
+  - ワークブック to バイト列 をシリアライズする。
+  - 引数
+    - `self`
+  - 戻り値
+    - バイト列: シリアライズ済み `ワークブック` バイト列。
+- `to_dict(self) -> dict[str, Any]`
+  - Convert the ワークブック to a JSON-serializable dict.
+  - 引数
+    - `self`
+  - 戻り値
+    - dict[str, Any]: A dict produced by `MessageToDict` with proto field names preserved.
+- `to_json(self) -> str`
+  - Convert the ワークブック to a JSON-serializable string.
+  - 引数
+    - `self`
+  - 戻り値
+    - str: A JSON-serializable string.
+- `to_source_file(self, file_type: FileOutputType, path: Path) -> Path`
+  - ワークブック ファイルへ supported by Granola をシリアライズする。
+  - 引数
+    - `self`
+    - `file_type` (FileOutputType)
+    - `path` (Path)
+  - 戻り値
+    - Path
+- `allowed_file_extensions(cls) -> list[str]`
+  - 許可されるファイル拡張子 の一覧を返す。
+  - 引数
+    - `cls`
+  - 戻り値
+    - list[str]
+- `allowed_file_mime_types(cls) -> list[str]`
+  - 許可される MIME タイプ の一覧を返す。
+  - 引数
+    - `cls`
+  - 戻り値
+    - list[str]
+- `get_output_file_name(self, suffix: str | None = None) -> str`
+  - 引数
+    - `self`
+    - `suffix` (str | None)
+  - 戻り値
+    - str
+- `load(cls: type[TArtifact], file_path: str | os.PathLike[str], artifact_id: str | None = None) -> TArtifact`
+  - ファイルパスから artifact を読み込み、artifact インスタンスを返す。
+  - 引数
+    - `cls` (type[TArtifact])
+    - `file_path` (str | os.PathLike[str]): 読み込むファイルのパス。
+    - `artifact_id` (str | None): 読み込んだ artifact に割り当てる任意の識別子。
+  - 戻り値
+    - TArtifact: artifact インスタンス。
+- `read(cls: type[TArtifact], file_path: str | os.PathLike[str], artifact_id: str | None = None) -> TArtifact`
+  - ファイルタイプに応じてファイルを読み取り、その内容を返す。
+  - 引数
+    - `cls` (type[TArtifact])
+    - `file_path` (str | os.PathLike[str]): 読み取るファイルのパス。
+    - `artifact_id` (str | None): 任意の artifact_id の上書き。省略時は拡張子を除いたファイル名を使用する。
+  - 戻り値
+    - TArtifact: artifact インスタンス。
+- `save(self, file_type: FileOutputType = <FileOutputType.C_STAR_PROTO_BINARY: 'c_star_proto_binary'>, filename: str | os.PathLike[str] | None = None, overwrite: bool = False) -> Path`
+  - スプレッドシートをディスクにを保存する。
+  - 引数
+    - `self`
+    - `file_type` (FileOutputType): artifact を保存するファイルタイプ。
+    - `filename` (str | os.PathLike[str] | None): 任意の出力ファイルの絶対（または相対）パス。 省略時は artifact_id をベース名としてカレントディレクトリに書き出される。
+    - `overwrite` (bool): ファイルが既に存在する場合に上書きするかどうか。
+  - 戻り値
+    - Path: 書き込まれたファイルのパス。
+
+### `SpreadsheetCellRangeRef`
+High-level reference over a rectangular range in a `SpreadsheetSheet`.
+- `conditional_formats` (ConditionalFormatCollection)
+  - ConditionalFormatCollection object for this range を取得する。
+  - 戻り値
+    - A ConditionalFormatCollection object that can be used to read and set conditional formats onto the range.
+- `format` (RangeFormat)
+  - RangeFormat object for this range を取得する。
+  - 戻り値
+    - A RangeFormat object that can be used to read and set styles onto the range.
+- `formulas` (list[list[str | None]])
+  - Get the formulas of the cells in this range. None means cell formula is not set.
+  - 戻り値
+    - A 2D sequence of formulas matching the shape of the range. None means cell formula is not set. Note: All cells in a merged cell will have the same formula. Example: [     [ None, None, "=G109*G110" ],     [ None, None, "=G108*G110" ],     [ None, None, "=G107*G110" ] ]
+- `style_indices` (list[list[int]])
+  - 2D list of style indices for this range を返す。
+  - 戻り値
+    - A matrix of integers (style indices) or None for missing cells. Note: 0 is the default style index for cells e.g. [     [ 10, 12, 14 ],     [ 10, 12, 14 ],     [ 10, 0, 10 ] ]
+- `values` (list[list[SpreadsheetCellValueType]])
+  - Get the values of the cells in this range. None means cell value is not set.
+  - 戻り値
+    - A 2D sequence of values matching the shape of the range. None means cell value is not set. Note: All cells in a merged cell will have the same value.
+- `data(self) -> list[list[SpreadsheetCellValueType | str | None]]`
+  - Get the data for the range.
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[SpreadsheetCellValueType | str | None]]
+- `merge(self, raise_on_conflict: bool = False) -> SpreadsheetCellRangeRef`
+  - Merge the cells in the range.
+  - 引数
+    - `self`
+    - `raise_on_conflict` (bool)
+  - 戻り値
+    - SpreadsheetCellRangeRef
+- `unmerge(self) -> SpreadsheetCellRangeRef`
+  - Unmerge the cells in the range.
+  - 引数
+    - `self`
+  - 戻り値
+    - SpreadsheetCellRangeRef
+- `cite(self: VR, *, tether_id: str, start_line_number: int | None = None, end_line_number: int | None = None, content_reference_type: ContentReferenceType = 2, source_type: SourceType = 1) -> VR`
+  - Attach citations and annotate the target cell as a Note.
+  - 引数
+    - `self` (VR)
+    - `tether_id` (str): Convenience parameter to create a `ContentReference` with the given tether id. When provided, line range metadata can also be supplied without manually instantiating a proto.
+    - `start_line_number` (int | None): 任意の line number where the cite begins.
+    - `end_line_number` (int | None): 任意の line number where the cite ends.
+    - `content_reference_type` (ContentReferenceType): Classification of the referenced content. Defaults to `CONTENT_REFERENCE_TYPE_EXTERNAL`.
+    - `source_type` (SourceType): Source classification of the reference (for example, webpage, image, or file). Defaults to `SOURCE_TYPE_WEBPAGE`.
+  - 戻り値
+    - VR: self (for method chaining)
+- `get_data(self) -> list[list[SpreadsheetCellValueType | str | None]]`
+  - 2D list of cell data for this range を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[SpreadsheetCellValueType | str | None]]: A matrix of cell data or None for missing cells. For formulas, the formula will be returned. For cells with no formulas but has a value, the value will be returned.
+- `get_formulas(self) -> list[list[str | None]]`
+  - Same as.formulas()
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[str | None]]
+- `get_values(self) -> list[list[SpreadsheetCellValueType]]`
+  - Same as.values()
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[SpreadsheetCellValueType]]
+- `has_merged_cells(self) -> bool`
+  - この範囲 contains any 結合セルなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_merged_cell(self) -> bool`
+  - この範囲 単一の結合セルであるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_single_cell(self) -> bool`
+  - この範囲 単一セルであるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_single_column(self) -> bool`
+  - この範囲 列であるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_single_row(self) -> bool`
+  - この範囲 行であるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `render(self, output: os.PathLike[str] | str | None = None, *, include_headers: bool = True, scale: float = 1.0, performance: bool = False) -> Path`
+  - Render this range via the parent sheet.
+  - 引数
+    - `self`
+    - `output` (os.PathLike[str] | str | None)
+    - `include_headers` (bool)
+    - `scale` (float)
+    - `performance` (bool)
+  - 戻り値
+    - Path
+- `set_formula(self: VR, formula: str, *, recalculate: bool = True) -> VR`
+  - Set all cells in the range to the given formula.
+  - 引数
+    - `self` (VR)
+    - `formula` (str): 設定する数式。 数式は有効な数式文字列である必要がある（例: "=A1*B1" or "". "" を指定するとセルの数式をクリアする。
+    - `recalculate` (bool): 値設定後にスプレッドシートを再計算するかどうか。
+    - `allow_partial_merge_cells`: 範囲が結合セルの一部であっても値設定を許可するかどうか。
+  - 戻り値
+    - VR: self (for method chaining)
+- `set_formulas(self: VR, formulas_matrix: Sequence[Sequence[str]]) -> VR`
+  - Set the formulas of the cells in this range.
+  - 引数
+    - `self` (VR)
+    - `formulas_matrix` (Sequence[Sequence[str]])
+    - `formulas`: A 2D sequence of formulas matching the shape of the range. Each item must be a valid formula string, e.g. "=A1*B1" or "". Using "" clears the cell's formula.
+  - 戻り値
+    - VR: self
+- `set_rich_text(self: VR, rich_text: RichTextInput, *, recalculate: bool = True, overwrite_existing: bool = True) -> VR`
+  - Set the cell(s) to inline rich text composed of TextRuns.
+  - 引数
+    - `self` (VR)
+    - `rich_text` (RichTextInput): Either a sequence of run specs for single-cell ranges or a matrix (rows x columns) of run spec sequences matching the range. Example:  [{"t": "some "}, {"t": "italic ", "i": True}]
+    - `recalculate` (bool): run 書き込み後に再計算を実行するかどうか。
+    - `overwrite_existing` (bool): 既存のセル proto をフィールド結合ではなく上書きするかどうか。リッチテキストは通常内容を完全に置き換えるため、既定は True。
+  - 戻り値
+    - VR: self
+- `set_style_index(self: VR, style_index: int) -> VR`
+  - Set a uniform style index for all cells in the range.
+  - 引数
+    - `self` (VR)
+    - `style_index` (int): 範囲内の各セルに割り当てるスタイルインデックス。
+  - 戻り値
+    - VR
+- `set_value(self: VR, value: SpreadsheetCellValueType, *, recalculate: bool = True) -> VR`
+  - Set all cells in the range to the given value.
+  - 引数
+    - `self` (VR)
+    - `value` (SpreadsheetCellValueType): 設定する値。`value` の型はセルのデータ型を示す。例: value=5 はセルが数値で値が 5 の意味。一方 value="5" はセルが文字列で値が "5" の意味。
+    - `recalculate` (bool): 値設定後にスプレッドシートを再計算するかどうか。
+  - 戻り値
+    - VR: self (for method chaining)
+- `set_values(self: VR, values_matrix: Sequence[Sequence[SpreadsheetCellValueType]]) -> VR`
+  - Set the values of the range to the given values_matrix.
+  - 引数
+    - `self` (VR)
+    - `values_matrix` (Sequence[Sequence[SpreadsheetCellValueType]])
+    - `raw_cells_matrix`: A 2D matrix matching the range. None clears the cell's value.
+  - 戻り値
+    - VR: self
+
+### `SpreadsheetCellRef`
+High-level reference over a cell a `SpreadsheetSheet`
+- `data` (SpreadsheetCellValueType | str | None)
+  - data of the cell を返す。
+- `formula` (str | None)
+  - Get the cell's formula string.
+  - 戻り値
+    - セルの数式（例: "=A1*B1"）。数式が設定されていなければ None。
+- `style_index` (int)
+  - Get the cell's style index. 0 is the default style index.
+- `value` (SpreadsheetCellValueType)
+  - Get the cell's value if it exists.
+- `conditional_formats` (ConditionalFormatCollection)
+  - ConditionalFormatCollection object for this range を取得する。
+  - 戻り値
+    - A ConditionalFormatCollection object that can be used to read and set conditional formats onto the range.
+- `format` (RangeFormat)
+  - RangeFormat object for this range を取得する。
+  - 戻り値
+    - A RangeFormat object that can be used to read and set styles onto the range.
+- `formulas` (list[list[str | None]])
+  - Get the formulas of the cells in this range. None means cell formula is not set.
+  - 戻り値
+    - A 2D sequence of formulas matching the shape of the range. None means cell formula is not set. Note: All cells in a merged cell will have the same formula. Example: [     [ None, None, "=G109*G110" ],     [ None, None, "=G108*G110" ],     [ None, None, "=G107*G110" ] ]
+- `style_indices` (list[list[int]])
+  - 2D list of style indices for this range を返す。
+  - 戻り値
+    - A matrix of integers (style indices) or None for missing cells. Note: 0 is the default style index for cells e.g. [     [ 10, 12, 14 ],     [ 10, 12, 14 ],     [ 10, 0, 10 ] ]
+- `values` (list[list[SpreadsheetCellValueType]])
+  - Get the values of the cells in this range. None means cell value is not set.
+  - 戻り値
+    - A 2D sequence of values matching the shape of the range. None means cell value is not set. Note: All cells in a merged cell will have the same value.
+- `format_summary(self) -> CellFormatSummary`
+  - denormalized summary of the cell's style を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - CellFormatSummary
+- `get_calculation_error_message(self) -> str | None`
+  - calculation error message if the cell's value indicates a calculation error を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - str | None
+- `is_calculation_error(self) -> bool`
+  - the セル's 値 indicates a 計算エラーなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `to_dict(self) -> dict[str, object]`
+  - 辞書 representation of the cell as the Cell proto を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - dict[str, object]
+- `cite(self: VR, *, tether_id: str, start_line_number: int | None = None, end_line_number: int | None = None, content_reference_type: ContentReferenceType = 2, source_type: SourceType = 1) -> VR`
+  - Attach citations and annotate the target cell as a Note.
+  - 引数
+    - `self` (VR)
+    - `tether_id` (str): Convenience parameter to create a `ContentReference` with the given tether id. When provided, line range metadata can also be supplied without manually instantiating a proto.
+    - `start_line_number` (int | None): 任意の line number where the cite begins.
+    - `end_line_number` (int | None): 任意の line number where the cite ends.
+    - `content_reference_type` (ContentReferenceType): Classification of the referenced content. Defaults to `CONTENT_REFERENCE_TYPE_EXTERNAL`.
+    - `source_type` (SourceType): Source classification of the reference (for example, webpage, image, or file). Defaults to `SOURCE_TYPE_WEBPAGE`.
+  - 戻り値
+    - VR: self (for method chaining)
+- `get_data(self) -> list[list[SpreadsheetCellValueType | str | None]]`
+  - 2D list of cell data for this range を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[SpreadsheetCellValueType | str | None]]: A matrix of cell data or None for missing cells. For formulas, the formula will be returned. For cells with no formulas but has a value, the value will be returned.
+- `get_formulas(self) -> list[list[str | None]]`
+  - Same as.formulas()
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[str | None]]
+- `get_values(self) -> list[list[SpreadsheetCellValueType]]`
+  - Same as.values()
+  - 引数
+    - `self`
+  - 戻り値
+    - list[list[SpreadsheetCellValueType]]
+- `has_merged_cells(self) -> bool`
+  - この範囲 contains any 結合セルなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_merged_cell(self) -> bool`
+  - この範囲 単一の結合セルであるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_single_cell(self) -> bool`
+  - この範囲 単一セルであるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_single_column(self) -> bool`
+  - この範囲 列であるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_single_row(self) -> bool`
+  - この範囲 行であるなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `render(self, output: os.PathLike[str] | str | None = None, *, include_headers: bool = True, scale: float = 1.0, performance: bool = False) -> Path`
+  - Render this range via the parent sheet.
+  - 引数
+    - `self`
+    - `output` (os.PathLike[str] | str | None)
+    - `include_headers` (bool)
+    - `scale` (float)
+    - `performance` (bool)
+  - 戻り値
+    - Path
+- `set_formula(self: VR, formula: str, *, recalculate: bool = True) -> VR`
+  - Set all cells in the range to the given formula.
+  - 引数
+    - `self` (VR)
+    - `formula` (str): 設定する数式。 数式は有効な数式文字列である必要がある（例: "=A1*B1" or "". "" を指定するとセルの数式をクリアする。
+    - `recalculate` (bool): 値設定後にスプレッドシートを再計算するかどうか。
+    - `allow_partial_merge_cells`: 範囲が結合セルの一部であっても値設定を許可するかどうか。
+  - 戻り値
+    - VR: self (for method chaining)
+- `set_formulas(self: VR, formulas_matrix: Sequence[Sequence[str]]) -> VR`
+  - Set the formulas of the cells in this range.
+  - 引数
+    - `self` (VR)
+    - `formulas_matrix` (Sequence[Sequence[str]])
+    - `formulas`: A 2D sequence of formulas matching the shape of the range. Each item must be a valid formula string, e.g. "=A1*B1" or "". Using "" clears the cell's formula.
+  - 戻り値
+    - VR: self
+- `set_rich_text(self: VR, rich_text: RichTextInput, *, recalculate: bool = True, overwrite_existing: bool = True) -> VR`
+  - Set the cell(s) to inline rich text composed of TextRuns.
+  - 引数
+    - `self` (VR)
+    - `rich_text` (RichTextInput): Either a sequence of run specs for single-cell ranges or a matrix (rows x columns) of run spec sequences matching the range. Example:  [{"t": "some "}, {"t": "italic ", "i": True}]
+    - `recalculate` (bool): run 書き込み後に再計算を実行するかどうか。
+    - `overwrite_existing` (bool): 既存のセル proto をフィールド結合ではなく上書きするかどうか。リッチテキストは通常内容を完全に置き換えるため、既定は True。
+  - 戻り値
+    - VR: self
+- `set_style_index(self: VR, style_index: int) -> VR`
+  - Set a uniform style index for all cells in the range.
+  - 引数
+    - `self` (VR)
+    - `style_index` (int): 範囲内の各セルに割り当てるスタイルインデックス。
+  - 戻り値
+    - VR
+- `set_value(self: VR, value: SpreadsheetCellValueType, *, recalculate: bool = True) -> VR`
+  - Set all cells in the range to the given value.
+  - 引数
+    - `self` (VR)
+    - `value` (SpreadsheetCellValueType): 設定する値。`value` の型はセルのデータ型を示す。例: value=5 はセルが数値で値が 5 の意味。一方 value="5" はセルが文字列で値が "5" の意味。
+    - `recalculate` (bool): 値設定後にスプレッドシートを再計算するかどうか。
+  - 戻り値
+    - VR: self (for method chaining)
+- `set_values(self: VR, values_matrix: Sequence[Sequence[SpreadsheetCellValueType]]) -> VR`
+  - Set the values of the range to the given values_matrix.
+  - 引数
+    - `self` (VR)
+    - `values_matrix` (Sequence[Sequence[SpreadsheetCellValueType]])
+    - `raw_cells_matrix`: A 2D matrix matching the range. None clears the cell's value.
+  - 戻り値
+    - VR: self
+
+### `SpreadsheetSheet`
+A スプレッドシート sheet class to allow reading and writing to a single sheet in a スプレッドシート.
+- `charts` (SpreadsheetSheetCharts)
+  - charts in the sheet を返す。
+- `default_col_width` (float | None)
+  - Get the default column width for the sheet.
+- `default_row_height` (float | None)
+  - Get the default row height for the sheet.
+- `filled_columns` (int)
+  - number of columns in the sheet that actually have cells を返す。
+- `filled_rows` (int)
+  - number of rows in the sheet that actually have cells を返す。
+- `name` (str)
+  - sheet's name を返す。
+- `show_grid_lines` (bool)
+  - Get the show grid lines for the sheet.
+- `add_table(self, ref: str, *, has_headers: bool = True, name: str | None = None, display_name: str | None = None, style_name: str | None = None, totals_row_count: int = 0) -> SpreadsheetTable`
+  - Add a new table to this sheet.
+  - 引数
+    - `self`
+    - `ref` (str): A1 range for the full table (including header and totals if present).
+    - `has_headers` (bool): the first row is a header row.
+    - `name` (str | None): 任意の internal name for the table; defaults to "Table{n}".
+    - `display_name` (str | None): 任意の display name; defaults to ``name``.
+    - `style_name` (str | None): 任意の style name assigned to the table.
+    - `totals_row_count` (int): Number of totals rows at the bottom (0 or 1 typical).
+  - 戻り値
+    - SpreadsheetTable: SpreadsheetTable wrapper for the created table.
+- `cell(self, address: str) -> SpreadsheetCellRef`
+  - cell by address を返す。
+  - 引数
+    - `self`
+    - `address` (str): An A1-style address (e.g., "C5")
+  - 戻り値
+    - SpreadsheetCellRef
+- `cleanup_and_validate_sheet(self) -> None`
+  - Cleanup and validate the sheet.
+  - 引数
+    - `self`
+  - 戻り値
+    - None
+- `clear_cells(self, address: str, fields_to_clear: list[str] | None = None, *, recalculate: bool = True) -> SpreadsheetSheet`
+  - Clear the values and formulas for the cells in the range.
+  - 引数
+    - `self`
+    - `address` (str): クリア対象のセル範囲のアドレス（例: "A1" または "A1:B2"）。
+    - `fields_to_clear` (list[str] | None): クリアするフィールド。
+    - `recalculate` (bool): フィールドをクリアした後に範囲を再計算するかどうか。
+  - 戻り値
+    - SpreadsheetSheet: self (for method chaining)
+- `create_conditional_formatting(self, conditional_formatting: ConditionalFormatting | dict[str, Any] | None = None, *, ranges: list[str] | None = None, rules: list[CfRule] | list[dict[str, Any]] | None = None, style: DifferentialFormat | None = None) -> ConditionalFormatting`
+  - Attach a conditional formatting block to the sheet.
+  - 引数
+    - `self`
+    - `conditional_formatting` (ConditionalFormatting | dict[str, Any] | None): 任意の `ConditionalFormatting` proto or dict representation to seed the entry. Additional `ranges` and `rules` arguments extend (rather than replace) the proto. If conditional_formatting is not provided, both ranges, rules, and style must be provided.
+    - `ranges` (list[str] | None): Iterable of A1-style ranges (e.g. "A1:C3") to associate with the conditional formatting. Sheet metadata is filled in automatically.
+    - `rules` (list[CfRule] | list[dict[str, Any]] | None): Iterable of :class:`CfRule` protos or dict representations. Note: We do not require a dxf_id if style is provided. Note: If dxf_id is provided, a corresponding style must exist in the style proto. Recommended to leave dxf_id as empty and pass in the style instead, which will create a new style.
+    - `style` (DifferentialFormat | None): 任意の `DifferentialFormat` proto to set as the style for the conditional formatting. If provided, this creates a new differntial format style and adds it to the style proto.
+  - 戻り値
+    - ConditionalFormatting: ``self`` to allow fluent-style chaining.
+- `data(self, address: str) -> SpreadsheetCellValueType | str | None`
+  - Get the cell's data or None if the cell does not exist or data is empty.
+  - 引数
+    - `self`
+    - `address` (str): データを取得する単一セルのアドレス。
+  - 戻り値
+    - SpreadsheetCellValueType | str | None: セルデータは、数式があれば数式、なければ値。
+- `data_by_indices(self, col_idx: int, row_idx: int) -> SpreadsheetCellValueType | str | None`
+  - Same as data but by indices.
+  - 引数
+    - `self`
+    - `col_idx` (int)
+    - `row_idx` (int)
+  - 戻り値
+    - SpreadsheetCellValueType | str | None
+- `delete_conditional_formatting(self, cf: ConditionalFormatting) -> SpreadsheetSheet`
+  - conditional formatting from the sheet if one exists that is equal to the provided proto を削除する。
+  - 引数
+    - `self`
+    - `cf` (ConditionalFormatting)
+  - 戻り値
+    - SpreadsheetSheet
+- `delete_table(self, name_or_id: str | int) -> None`
+  - table by name/display name or id を削除する。
+  - 引数
+    - `self`
+    - `name_or_id` (str | int): テーブルの `name`/`display_name` 文字列、または数値 ID。
+  - 戻り値
+    - None
+- `exists(self, address: str | tuple[int, int]) -> bool`
+  - Check if a cell by address exists.
+  - 引数
+    - `self`
+    - `address` (str | tuple[int, int]): An A1-style address (e.g., "C5") or a tuple of (column index, row index).
+  - 戻り値
+    - bool
+- `formula(self, address: str) -> str | None`
+  - Get the formula of a cell by address. Empty string means the formula is empty.
+  - 引数
+    - `self`
+    - `address` (str)
+  - 戻り値
+    - str | None
+- `get_cell_field(self, address: str, field_name: str, default_if_present: Any | None = None) -> Any | None`
+  - Generic method to get any field on the cell by address or returns None if the cell does not exist.
+  - 引数
+    - `self`
+    - `address` (str)
+    - `field_name` (str)
+    - `default_if_present` (Any | None)
+  - 戻り値
+    - Any | None
+- `get_cell_field_by_indices(self, col_idx: int, row_idx: int, field_name: str, default_if_present: Any | None = None) -> Any | None`
+  - Generic method to get any field on the cell by indices or returns None if the cell does not exist.
+  - 引数
+    - `self`
+    - `col_idx` (int)
+    - `row_idx` (int)
+    - `field_name` (str)
+    - `default_if_present` (Any | None)
+  - 戻り値
+    - Any | None
+- `get_column_width(self, address: str) -> float | None`
+  - Get the width of a column if it's defined by the user.
+  - 引数
+    - `self`
+    - `address` (str)
+  - 戻り値
+    - float | None
+- `get_conditional_formatting(self) -> list[ConditionalFormatting]`
+  - copy of the sheet's conditional formatting definitions を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - list[ConditionalFormatting]
+- `get_effective_cell(self, address: str) -> SpreadsheetCellRef`
+  - effective cell by address を返す。
+  - 引数
+    - `self`
+    - `address` (str): An A1-style address (e.g., "C5")
+  - 戻り値
+    - SpreadsheetCellRef
+- `get_first_row_address_range(self) -> str | None`
+  - address range of the first row in the sheet を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - str | None
+- `get_max_column_letter(self) -> str | None`
+  - letter of the last column in the sheet を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - str | None
+- `get_min_column_letter(self) -> str | None`
+  - letter of the first column in the sheet を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - str | None
+- `get_raw_cell_proto(self, address: str, reference: bool = False) -> Cell | None`
+  - cell by address as a proto if it exists, otherwise returns None を取得する。
+  - 引数
+    - `self`
+    - `address` (str): proto として取得するセルのアドレス。
+    - `reference` (bool): セル proto への参照を返すか、コピーを返すか。
+  - 戻り値
+    - Cell | None
+- `get_table(self, name: str | None = None, id: int | None = None) -> SpreadsheetTable | None`
+  - table by name/display name or id を取得する。
+  - 引数
+    - `self`
+    - `name` (str | None): Table `name` or `display_name` to match.
+    - `id` (int | None): Table id to match (1-based).
+  - 戻り値
+    - SpreadsheetTable | None: 一致する `SpreadsheetTable`（見つからなければ None）。
+- `has_merged_cells(self, address_range: str) -> bool`
+  - Check if the address range contains merged cells.
+  - 引数
+    - `self`
+    - `address_range` (str)
+  - 戻り値
+    - bool
+- `is_calculation_error(self, address: str) -> bool`
+  - Check if the cell is a calculation error.
+  - 引数
+    - `self`
+    - `address` (str)
+  - 戻り値
+    - bool
+- `is_empty(self) -> bool`
+  - シート is emptyなら True を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+- `is_merged_cell(self, address_range: str) -> bool`
+  - the range 単一の結合セルであるなら True を返す。
+  - 引数
+    - `self`
+    - `address_range` (str)
+  - 戻り値
+    - bool
+- `merge_cells(self, address_range: str, raise_on_conflict: bool = False) -> SpreadsheetSheet`
+  - Merge cells in the sheet. By doing this, the cells will be treated as a single cell and
+  - 引数
+    - `self`
+    - `address_range` (str): 結合するアドレス範囲。
+    - `raise_on_conflict` (bool): 範囲内に値を持つセルが複数ある場合にエラーを投げるかどうか。
+  - 戻り値
+    - SpreadsheetSheet
+- `minimum_address_range_filled(self) -> str`
+  - minimum address range that is filled in the sheet を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - str
+- `minimum_range(self) -> SpreadsheetCellRangeRef`
+  - minimum range that is filled in the sheet を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - SpreadsheetCellRangeRef
+- `range(self, address_range: str) -> SpreadsheetCellRangeRef`
+  - range by address_range for an A1-style address range を返す。
+  - 引数
+    - `self`
+    - `address_range` (str): An A1-style range such as "A1:C10".
+  - 戻り値
+    - SpreadsheetCellRangeRef
+- `recalculate(self, address: str | None = None) -> None`
+  - Recalculate the スプレッドシート
+  - 引数
+    - `self`
+    - `address` (str | None): 再計算するセルのアドレス。
+  - 戻り値
+    - None
+- `rename(self, new_name: str) -> SpreadsheetSheet`
+  - Rename the sheet.
+  - 引数
+    - `self`
+    - `new_name` (str)
+  - 戻り値
+    - SpreadsheetSheet
+- `render(self, output: os.PathLike[str] | str | None = None, *, cell_range: str | None = None, center: str | None = None, width: int | None = None, height: int | None = None, include_headers: bool = True, scale: float = 1.0, performance: bool = False) -> Path`
+  - Render this sheet to images or JSON via the Granola CLI.
+  - 引数
+    - `self`
+    - `output` (os.PathLike[str] | str | None)
+    - `cell_range` (str | None)
+    - `center` (str | None)
+    - `width` (int | None)
+    - `height` (int | None)
+    - `include_headers` (bool)
+    - `scale` (float)
+    - `performance` (bool)
+  - 戻り値
+    - Path
+- `set_cell_formulas_to(self, address: str, formula: str, *, recalculate: bool = True) -> SpreadsheetSheet`
+  - Sets the value for all cells in the range to the same value.
+  - 引数
+    - `self`
+    - `address` (str): 値を設定するセルのアドレス。
+    - `formula` (str): Sets the formula for all cells in the range to the same formula. Empty string clears the formula.
+    - `recalculate` (bool): 値設定後にセルを再計算するかどうか。
+  - 戻り値
+    - SpreadsheetSheet
+- `set_cell_values_to(self, address: str, value: SpreadsheetCellValueType, *, recalculate: bool = True) -> SpreadsheetSheet`
+  - Sets the value for all cells in the range to the same value.
+  - 引数
+    - `self`
+    - `address` (str): 値を設定するセルのアドレス。
+    - `value` (SpreadsheetCellValueType): セルに設定する値。None はセルの値をクリアする。
+    - `recalculate` (bool): 値設定後にセルを再計算するかどうか。
+  - 戻り値
+    - SpreadsheetSheet
+- `set_column_widths(self, address_reference: str, width: float) -> SpreadsheetSheet`
+  - Set the column widths for a range of columns to be the same width.
+  - 引数
+    - `self`
+    - `address_reference` (str): Excel-style column reference (e.g. "B" or "C:F").
+    - `width` (float): 割り当てる列幅。
+  - 戻り値
+    - SpreadsheetSheet: ``self`` to allow fluent-style chaining.
+- `set_column_widths_bulk(self, address_reference_to_widths: dict[str, float]) -> SpreadsheetSheet`
+  - Set the column widths for different column ranges to be the widths specified in the 辞書.
+  - 引数
+    - `self`
+    - `address_reference_to_widths` (dict[str, float]): A 辞書 of address references to column widths.
+    - `Example`: {"B:D": 100, "F": 150}
+  - 戻り値
+    - SpreadsheetSheet: ``self`` to allow fluent-style chaining.
+- `set_row_height(self, row_index: int, height: float | None) -> SpreadsheetSheet`
+  - Set or clear the height for a specific row.
+  - 引数
+    - `self`
+    - `row_index` (int): 1-based row index to update.
+    - `height` (float | None): Desired row height. Provide ``None`` to clear the custom height.
+  - 戻り値
+    - SpreadsheetSheet
+- `set_row_heights(self, start_row_index: int, end_row_index: int, height: float | None) -> SpreadsheetSheet`
+  - Set the height for a range of rows.
+  - 引数
+    - `self`
+    - `start_row_index` (int)
+    - `end_row_index` (int)
+    - `height` (float | None)
+  - 戻り値
+    - SpreadsheetSheet
+- `set_row_heights_bulk(self, row_index_to_heights: dict[int, float]) -> SpreadsheetSheet`
+  - Set the heights for a range of rows to be the heights specified in the 辞書.
+  - 引数
+    - `self`
+    - `row_index_to_heights` (dict[int, float]): A 辞書 of row indices to row heights.
+  - 戻り値
+    - SpreadsheetSheet: ``self`` to allow fluent-style chaining.
+- `set_sheet_styles(self, default_row_height: float | None = None, default_col_width: float | None = None, show_grid_lines: bool | None = None) -> SpreadsheetSheet`
+  - Alter the styles for the sheet for non-None values.
+  - 引数
+    - `self`
+    - `default_row_height` (float | None)
+    - `default_col_width` (float | None)
+    - `show_grid_lines` (bool | None)
+  - 戻り値
+    - SpreadsheetSheet
+- `set_style_index(self, address: str, style_index: int) -> SpreadsheetSheet`
+  - Set the style index of a cell by address.
+  - 引数
+    - `self`
+    - `address` (str): スタイルインデックスを設定するセルのアドレス。
+    - `style_index` (int): 設定するスタイルインデックス（ワークブック.styles.cell_xfs 内の CellFormat へのインデックス）。
+  - 戻り値
+    - SpreadsheetSheet: self
+- `style_index(self, address: str) -> int | None`
+  - Get the style index of a cell by address.
+  - 引数
+    - `self`
+    - `address` (str)
+  - 戻り値
+    - int | None
+- `summary(self) -> SpreadsheetSheetSummary`
+  - summary of the sheet を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - SpreadsheetSheetSummary
+- `tables(self) -> list[SpreadsheetTable]`
+  - テーブル on このシート as wrapper objectsをすべて返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - list[SpreadsheetTable]: `SpreadsheetTable` wrappers in sheet order のリスト。
+- `to_dict(self) -> dict[str, Any]`
+  - スプレッドシート as a 辞書 を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - dict[str, Any]
+- `unmerge_cells(self, address_range: str) -> SpreadsheetSheet`
+  - Unmerge cells in the sheet. Only an existing merged cell range can be unmerged.
+  - 引数
+    - `self`
+    - `address_range` (str)
+  - 戻り値
+    - SpreadsheetSheet
+- `value(self, address: str) -> SpreadsheetCellValueType`
+  - Get the value of a cell by address.
+  - 引数
+    - `self`
+    - `address` (str)
+  - 戻り値
+    - SpreadsheetCellValueType
+- `values(self, address: str) -> list[list[SpreadsheetCellValueType]]`
+  - Get the parsed values of the cells in the range. None means cell value is not set.
+  - 引数
+    - `self`
+    - `address` (str)
+  - 戻り値
+    - list[list[SpreadsheetCellValueType]]
+
+### `SpreadsheetSheetSummary`
+Summary of a スプレッドシート sheet.
+- `to_dict(self) -> dict[str, object]`
+  - JSON-safe representation for convenience を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - dict[str, object]
+
+### `SpreadsheetStyleIndices`
+SpreadsheetStyleIndices(text_style_id: 'int | None' = None, fill_id: 'int | None' = None, border_id: 'int | None' = None, number_format_id: 'int | None' = None, cell_style_format_id: 'int | None' = None, cell_format_id: 'int | None' = None, cell_style_id: 'int | None' = None)
+- `is_empty(self) -> bool`
+  - 引数
+    - `self`
+  - 戻り値
+    - bool
+
+### `SpreadsheetSummary`
+Summary of a スプレッドシート
+- `to_dict(self) -> dict[str, object]`
+  - JSON-safe representation for convenience を返す。
+  - 引数
+    - `self`
+  - 戻り値
+    - dict[str, object]
+
+### スプレッドシート Calculations
+We support calculating most common Excel スプレッドシート functions, but not all. However, even if unsupported,
+the formula (if it's officially supported by Excel) can still be stored and exported to XLSX.
+
+When you set a cell's formula to a value that is not supported by the engine, but is a valid Excel formula,
+the cell's value will be set to the error message (e.g. "#NAME?"), which indicates the formula function is not supported.
+Upon export to XLSX and opening in Excel, the cell properly calculates.
+
+To see the full list of supported functions for calculations, see: artifact_tool_spreadsheet_formulas.md
+
+To check on if there's a calculation error:
+- SpreadsheetCellRef.is_calculation_error() to check if the cell's value is an error.
+- SpreadsheetCellRef.get_calculation_error_message() to get the error message if it is an error.
+
+
+If the cell's value is NOT a calculation error, the value will be the result of the formula post-calculation,
+unless the cell was set with recalculate=False
+
+Example: sheet.set_cell(address, value, recalculate=False).
